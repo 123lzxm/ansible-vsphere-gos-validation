@@ -62,6 +62,13 @@
     - name: "Test on hot adding disk to boot disk controller"
       when: test_disk_ctrl_type == win_boot_disk_ctrl_type
       block:
+        - name: "Skip test case when the boot disk controller has no available unit"
+          include_tasks: ../../common/skip_test_case.yml
+          vars:
+            skip_reason: "Blocked"
+            skip_msg: "No available unit on the {{ test_disk_ctrl_type }} boot disk controller at bus {{ boot_disk_ctrl_bus_num }}."
+          when: boot_ctrl_new_unit_num == ''
+
         - name: "Hot add a new disk to boot disk controller (NTFS)"
           include_tasks: hotadd_disk_existing_ctrl.yml
           vars:

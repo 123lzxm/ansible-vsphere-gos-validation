@@ -40,10 +40,26 @@
       - device_info_with_key
     fail_msg: "Not get the info of disk controller with key '{{ boot_disk_ctrl_key }}' in VM hardware device info."
 
-- name: "Set fact of new disk controller bus number and unit number"
+- name: "Select the first available unit on the boot disk controller"
+  vars:
+    # Match the unit ranges accepted by community.vmware.vmware_guest_disk.
+    unit_counts:
+      lsilogicsas: 16
+      paravirtual: "{{ 64 if vm_hardware_version_num | int >= 14 else 16 }}"
+      sata: 30
+      nvme: 15
+    reserved_units: "{{ [7] if win_boot_disk_ctrl_type in ['lsilogicsas', 'paravirtual'] else [] }}"
+    # Include non-disk devices such as SATA CD-ROM drives.
+    occupied_units: >-
+      {{ vm_config.config.hardware.device
+         | selectattr('controllerKey', 'defined')
+         | selectattr('controllerKey', 'equalto', boot_disk_ctrl_key | int)
+         | map(attribute='unitNumber') | map('int') | list }}
   ansible.builtin.set_fact:
     boot_disk_ctrl_bus_num: "{{ device_info_with_key['busNumber'] }}"
-    boot_ctrl_new_unit_num: "{{ (device_info_with_key['device'] | max | int) % 1000 + 1 }}"
+    boot_ctrl_new_unit_num: >-
+      {{ range(unit_counts.get(win_boot_disk_ctrl_type, 0) | int)
+         | reject('in', reserved_units + occupied_units) | first | default('') }}
 
 - name: "Display the boot disk info"
   ansible.builtin.debug:
