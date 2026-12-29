@@ -1,8 +1,10 @@
 # Copyright 2022-2026 VMware, Inc.
 # SPDX-License-Identifier: BSD-2-Clause
 ---
-- name: "Hot add a new disk controller and disk with 1GB by default"
+- name: "Hot add a new disk controller and disk with {{ initial_disk_size_gb }} GB"
   include_tasks: hotadd_disk_new_ctrl.yml
+  vars:
+    disk_size_gb: "{{ initial_disk_size_gb }}"
 
 - name: "Get disk volume size in guest OS before hot extend"
   include_tasks: ../utils/win_get_disk_volume_size.yml
@@ -16,17 +18,17 @@
 - name: "Check disk volume size before hot extend"
   ansible.builtin.assert:
     that:
-      - win_disk_volume_size_before | int == 1
-    fail_msg: "Got disk volume '{{ drive_letter_new }}' size '{{ win_disk_volume_size_before }}' GB before extend, not 1GB."
+      - win_disk_volume_size_before | int == initial_disk_size_gb | int
+    fail_msg: "Got disk volume '{{ drive_letter_new }}' size '{{ win_disk_volume_size_before }}' GB before extend, expected {{ initial_disk_size_gb }} GB."
 
-- name: "Hot extend the VM disk size to 2GB"
+- name: "Hot extend the VM disk size to {{ extended_disk_size_gb }} GB"
   include_tasks: ../../common/vm_hot_add_remove_disk.yml
   vars:
     disk_operation: 'present'
     disk_controller_type: "{{ test_disk_ctrl_type }}"
     ctrl_number: "{{ new_vhba_bus_number }}"
     unit_number: 0
-    disk_size_gb: 2
+    disk_size_gb: "{{ extended_disk_size_gb }}"
 
 - name: "Wait 10 seconds after disk hot extend"
   ansible.builtin.pause:
@@ -69,8 +71,8 @@
 - name: "Check disk size after hot extend"
   ansible.builtin.assert:
     that:
-      - win_disk_size_after | int == 2
-    fail_msg: "Got disk size '{{ win_disk_size_after }}' GB in guest OS after hot extend, not 2GB."
+      - win_disk_size_after | int == extended_disk_size_gb | int
+    fail_msg: "Got disk size '{{ win_disk_size_after }}' GB in guest OS after hot extend, expected {{ extended_disk_size_gb }} GB."
 
 - name: "Extend disk volume to the new size"
   include_tasks: ../utils/win_execute_cmd.yml
@@ -89,8 +91,8 @@
 - name: "Check disk volume size after extend"
   ansible.builtin.assert:
     that:
-      - win_disk_volume_size_after | int == 2
-    fail_msg: "Got disk volume '{{ drive_letter_new }}' size '{{ win_disk_volume_size_after }}' GB after extend, not 2GB."
+      - win_disk_volume_size_after | int == extended_disk_size_gb | int
+    fail_msg: "Got disk volume '{{ drive_letter_new }}' size '{{ win_disk_volume_size_after }}' GB after extend, expected {{ extended_disk_size_gb }} GB."
 
 - name: "Get NVMe spec version in guest OS"
   include_tasks: ../utils/win_get_nvme_spec_version.yml
